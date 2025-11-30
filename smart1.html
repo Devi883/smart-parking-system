@@ -1,0 +1,252 @@
+<html lang="en">
+<head>
+  <meta c<!DOCTYPE html>
+<harset="UTF-8">
+  <title>Smart Parking System</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #74ebd5, #ACB6E5);
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      margin-top: 20px;
+      text-align: center;
+      color: #222;
+      text-shadow: 2px 2px #fff;
+    }
+    .container {
+      display: flex;
+      justify-content: flex-start;
+      align-items: flex-start;
+      margin: 20px;
+    }
+    .chart-container {
+      width: 200px;
+      height: 200px;
+      margin-right: 30px;
+    }
+    .dashboard {
+      flex: 1;
+      text-align: center;
+    }
+    .parking-lot {
+      display: grid;
+      grid-template-columns: repeat(4, 120px);
+      grid-gap: 15px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .slot {
+      width: 120px;
+      height: 80px;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+    }
+    .slot:hover {
+      transform: scale(1.05);
+      border: 2px solid #fff;
+    }
+    .available {
+      background: linear-gradient(to bottom, #4CAF50, #2E7D32);
+      color: white;
+    }
+    .occupied {
+      background: linear-gradient(to bottom, #E74C3C, #C0392B);
+      color: white;
+    }
+    .reserved {
+      background: linear-gradient(to bottom, #F39C12, #D35400);
+      color: white;
+    }
+    .counter {
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 16px;
+    }
+    button {
+      margin-top: 15px;
+      padding: 8px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      background: #3498DB;
+      color: white;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #2980B9;
+    }
+    .timer {
+      font-size: 12px;
+      margin-top: 5px;
+    }
+    .search-bar {
+      margin-top: 15px;
+    }
+    .highlight {
+      border: 3px solid yellow !important;
+    }
+  </style>
+</head>
+<body>
+  <h1>🚗 Smart Parking System</h1>
+  <div class="container">
+    <!-- Pie Chart on Left -->
+    <div class="chart-container">
+      <canvas id="parkingChart"></canvas>
+    </div>
+
+    <!-- Dashboard on Right -->
+    <div class="dashboard">
+      <div class="counter" id="counter">Available: 12 | Occupied: 0 | Reserved: 0</div>
+      <div class="search-bar">
+        <input type="number" id="searchSlot" placeholder="Enter slot number">
+        <button onclick="searchSlot()">Search Slot</button>
+      </div>
+      <div class="parking-lot" id="parkingLot"></div>
+      <div class="status" id="status">Click a slot to toggle its state.</div>
+      <button onclick="resetSlots()">Reset All Slots</button>
+    </div>
+  </div>
+
+  <script>
+    const parkingLot = document.getElementById("parkingLot");
+    const status = document.getElementById("status");
+    const counter = document.getElementById("counter");
+
+    let availableCount = 12, occupiedCount = 0, reservedCount = 0;
+
+    // Chart.js setup
+    const ctx = document.getElementById('parkingChart').getContext('2d');
+    const parkingChart = new Chart(ctx, {
+      type: 'pie',
+      data: {
+        labels: ['Available', 'Occupied', 'Reserved'],
+        datasets: [{
+          data: [availableCount, occupiedCount, reservedCount],
+          backgroundColor: ['#4CAF50', '#E74C3C', '#F39C12']
+        }]
+      },
+      options: {
+        animation: { animateScale: true },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+
+    function updateCounter() {
+      counter.textContent = `Available: ${availableCount} | Occupied: ${occupiedCount} | Reserved: ${reservedCount}`;
+      parkingChart.data.datasets[0].data = [availableCount, occupiedCount, reservedCount];
+      parkingChart.update();
+    }
+
+    // Create 12 parking slots
+    for (let i = 1; i <= 12; i++) {
+      const slot = document.createElement("div");
+      slot.classList.add("slot", "available");
+      slot.innerHTML = `Slot ${i}<div class="timer"></div>`;
+      slot.seconds = 0;
+
+      slot.addEventListener("click", () => {
+        const timerDiv = slot.querySelector(".timer");
+
+        // Available → Occupied
+        if (slot.classList.contains("available")) {
+          slot.classList.remove("available");
+          slot.classList.add("occupied");
+          availableCount--; occupiedCount++;
+          status.textContent = `Slot ${i} is now Occupied 🚙`;
+
+          slot.seconds = 0;
+          timerDiv.textContent = "Occupied: 0s";
+          slot.timer = setInterval(() => {
+            slot.seconds++;
+            timerDiv.textContent = `Occupied: ${slot.seconds}s`;
+            // Auto release after 60s
+            if (slot.seconds >= 60) {
+              clearInterval(slot.timer);
+              const fee = slot.seconds * 10; // ₹10 per second
+              alert(`Auto-release: Slot ${i} freed. Parking Fee: ₹${fee}`);
+              slot.classList.remove("occupied");
+              slot.classList.add("available");
+              occupiedCount--; availableCount++;
+              timerDiv.textContent = "";
+              updateCounter();
+            }
+          }, 1000);
+        }
+        // Occupied → Reserved
+        else if (slot.classList.contains("occupied")) {
+          slot.classList.remove("occupied");
+          slot.classList.add("reserved");
+          occupiedCount--; reservedCount++;
+          status.textContent = `Slot ${i} is Reserved ⏸️`;
+
+          clearInterval(slot.timer);
+          timerDiv.textContent = `Paused at ${slot.seconds}s`;
+        }
+        // Reserved → Available
+        else if (slot.classList.contains("reserved")) {
+          slot.classList.remove("reserved");
+          slot.classList.add("available");
+          reservedCount--; availableCount++;
+          status.textContent = `Slot ${i} is now Available ✅`;
+
+          clearInterval(slot.timer);
+          const fee = slot.seconds * 10; // ₹10 per second
+          if (slot.seconds > 0) alert(`Parking Fee for Slot ${i}: ₹${fee}`);
+          slot.seconds = 0;
+          timerDiv.textContent = "";
+        }
+        updateCounter();
+      });
+
+      parkingLot.appendChild(slot);
+    }
+
+    // Reset all slots
+    function resetSlots() {
+      const slots = document.querySelectorAll(".slot");
+      slots.forEach(slot => {
+        slot.className = "slot available";
+        clearInterval(slot.timer);
+        slot.seconds = 0;
+        slot.querySelector(".timer").textContent = "";
+      });
+      availableCount = 12; occupiedCount = 0; reservedCount = 0;
+      updateCounter();
+      status.textContent = "All slots reset to Available ✅";
+    }
+
+    // Search slot by number
+    function searchSlot() {
+      const num = document.getElementById("searchSlot").value;
+      const slots = document.querySelectorAll(".slot");
+      slots.forEach((slot, index) => {
+        slot.classList.remove("highlight");
+        if (index + 1 == num) {
+          slot.classList.add("highlight");
+          status.textContent = `Slot ${num} highlighted 🔍`;
+        }
+      });
+    }
+
+    updateCounter();
+  </script>
+</body>
+</html>
